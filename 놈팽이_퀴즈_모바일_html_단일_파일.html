@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>놈팽이 퀴즈</title>
+  <meta name="theme-color" content="#ec4899" />
+  <style>
+    :root{
+      --bg:#130d18;--card:#1a0f1f;--muted:#3b1430;--text:#fff7fb;--sub:#ffd9ea;--accent:#ec4899;--accent-2:#f472b6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--radius:18px;--pinkText:#be185d;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(160deg,#1a0b16 0%, #2a0f22 50%, #3a0f28 100%);}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:18px}
+    .app{width:min(720px,100%);}
+    .card{background:linear-gradient(180deg,var(--card),#26122a);border:1px solid rgba(236,72,153,.25);box-shadow:0 10px 40px rgba(236,72,153,.22);border-radius:var(--radius);overflow:hidden}
+    .header{padding:18px 20px;border-bottom:1px solid rgba(0,0,0,.06);display:flex;align-items:center;gap:12px}
+    .badge{background:linear-gradient(135deg,var(--accent),#f472b6 60%,#f9a8d4);color:white;padding:8px 12px;border-radius:999px;font-weight:700;letter-spacing:.2px;box-shadow:0 6px 20px rgba(236,72,153,.35)}
+    .title{font-size:22px;font-weight:900;letter-spacing:.2px;color:#ffe4ef}
+    .sub{color:#ffd1e6;font-size:13px}
+    .body{padding:16px}
+    .qbox{display:flex;flex-direction:column;gap:14px}
+    .qtext{font-weight:800;font-size:18px;line-height:1.5}
+    .opts{display:grid;gap:10px}
+    .opt{display:flex;align-items:center;gap:10px;background:#ffffff;border:1.5px solid rgba(236,72,153,.35);padding:14px 16px;border-radius:14px;font-weight:800;cursor:pointer;transition:transform .06s ease, border-color .2s ease, box-shadow .2s ease;color:var(--pinkText);text-align:left}
+    .opt span:last-child{color:var(--pinkText);}
+    .opt:active{transform:scale(.995)}
+    .opt .key{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;background:linear-gradient(180deg,#ffe4ef,#ffd1e6);font-size:12px;color:#7a0e3a;border:1px solid rgba(236,72,153,.5)}
+    .opt.correct{border-color:var(--ok);box-shadow:0 0 0 3px rgba(244,114,182,.25) inset}
+    .opt.wrong{border-color:var(--bad);box-shadow:0 0 0 3px rgba(248,113,113,.2) inset;opacity:.9}
+    .progress{display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px}
+    .bar{height:10px;border-radius:999px;background:#ffe4ec;border:1px solid rgba(0,0,0,.06);padding:2px}
+    .bar>i{display:block;height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--accent),#f9a8d4)}
+    .footer{display:flex;gap:10px;margin-top:14px}
+    .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 16px;border-radius:14px;border:0;font-weight:800;letter-spacing:.3px;cursor:pointer}
+    .btn.next{background:linear-gradient(180deg,#ec4899,#db2777);color:white;box-shadow:0 10px 30px rgba(236,72,153,.35)}
+    .btn.secondary{background:linear-gradient(180deg,#fff0f6,#ffe4ef);color:#7a0e3a;border:1px solid rgba(236,72,153,.35)}
+    .center{display:grid;place-items:center;text-align:center;padding:28px;gap:16px}
+    .emoji{font-size:52px}
+    .pill{display:inline-flex;gap:8px;align-items:center;background:linear-gradient(180deg,#ffe4ef,#ffd1e6);padding:10px 14px;border-radius:999px;border:1px solid rgba(236,72,153,.35);color:#7a0e3a;font-weight:800}
+    .share-wrap{display:flex;gap:8px}
+    .tiny{font-size:12px;color:#6b7280}
+    .chips{display:flex;gap:6px;flex-wrap:wrap}
+    .chip{padding:6px 10px;border-radius:999px;background:#fff0f5;border:1px solid rgba(0,0,0,.06);color:var(--text);font-size:12px}
+    .logo{font-weight:900;letter-spacing:.4px}
+    .hint{font-size:12px;color:#ec4899}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="app card" id="app">
+      <div class="header">
+        <div class="badge">놈팽이 퀴즈</div>
+        <div>
+          <div class="title">친구들 TMI 테스트</div>
+          <div class="sub">매 실행마다 문제 순서가 랜덤! 모바일에 딱 맞춘 귀여운 UI 💗</div>
+        </div>
+      </div>
+      <div class="body" id="screen"></div>
+    </div>
+  </div>
+
+  <script>
+    // ===== 유틸 =====
+    const $ = (sel, el=document) => el.querySelector(sel);
+    const el = (tag, cls, txt) => { const n=document.createElement(tag); if(cls) n.className=cls; if(txt!=null) n.textContent=txt; return n; };
+    function mulberry32(a){return function(){var t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+    const shuffle = (arr, seed) => { const rng = mulberry32(seed); for(let i=arr.length-1;i>0;i--){const j=Math.floor(rng()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]} return arr; };
+    const seedFromCrypto = () => { const b=new Uint32Array(1); if(window.crypto&&crypto.getRandomValues){ crypto.getRandomValues(b); return b[0]||Date.now(); } return Date.now(); };
+
+    // ===== 데이터 =====
+    const RAW = [
+      {q:`박신우는 술을 마시던 중 누군가에 의해 좋아하는 여성과 강제로 전화 통화를 하게 되었다. 누가 전화를 걸었을까?`, opts:["제원영","이글","박민호","전동수"], answer:1},
+      {q:`놈팽이 최고 학력 정해찬은 SCIE 1저자로써 그 이름을 널리 알렸다. 그의 강사 프로필에서도 확인할 수 있으며 학계에서도 놀라움을 금치 못한 이 논문의 제목은?`, opts:["Color singletons are enhanced during serial search, but suppressed by abrupt onsets","Abrupt onsets are suppressed under serial search, but not color singletons","Abrupt onsets are suppressed under serial search, but jeon dong su not color singletons","Color singletons are suppressed under serial search, but not abrupt onsets"], answer:3},
+      {q:`이글은 술에 취한채로 하늘 같은 선배인 박민호에게 공격성을 내비친 적이 있다. 궁동이 피로 물들뻔 했던 이 사건, 이때 박민호가 이글에게 한 말은?`, opts:["너처럼 취한채로 지랄하는게 난 제일 싫어","(은식이에게) 얘 데려가라","한 대 치겠다?","(아무말도 안함)"], answer:2},
+      {q:`허선범이 아무무가 되어버린 날, 만취한 것은 전동수도 마찬가지. 그는 은비마루에 돌아와 아무 말 없이 허공을 1분 27초간 응시하였다. 생각의 정리를 마친 듯 그는 명언을 남기고 곧장 샤워를 시작하였는데... 이때 그가 한 말은?`, opts:["내 인생의 절반은 거짓이었다","내 노력의 절반은 거짓이었다","내 사랑의 절반은 거짓이었다","내 눈물의 절반은 거짓이었다"], answer:0},
+      {q:`이충일 콤보로 유명한 이 방법은 사정 조절에 어려움을 겪는 많은 남성들의 구원이 되었다고 한다. 관계 중 콘돔을 사용할 때 특정 순서에 따라 착용하는 이 방법의 올바른 순서는?`, opts:["돌기형 - 초박형","롱러브 – 초박형","초박형 - 일반형","초박형 - 돌기형"], answer:1},
+      {q:`동기 여학우를 좋아하던 윤은식은 15년도 해오름식 인생 최초 NTR을 경험하게 된다. 그가 좋아하던 여학우는 타 과 남학생과 즐거운 시간을 보내고 있었고, 이 광경을 목격한 윤은식은 그 자리에서 줄 담배를 태우기 시작하는데... 이때 윤은식이 피운 담배의 개수는?`, opts:["세 까치","세 갑","세 보루","maxValue + 1 보루"], answer:3},
+      {q:`바야흐로 2020년 클럽에 가기로한 놈팽이 일동, 도착한 둔산동에서 지속적인 입밴에 클럽 문턱도 못들어가게 되는데... 이때 김동희가 분노에 차 제원영에게 한 발언은?`, opts:["제가 유명한 건달이었다면 걔들이 그럴 수 있엇을까요?","제가 살이 쪄서 안들여 보내주나봐요, 빼긴 해야하는데","제가 거기서 팔 걷고 그림 좀 보여줬으면 그런 말 못했을걸요?","형 사람이 많아서 그런거 같은데 나중에 둘이 따로 오죠?"], answer:0},
+      {q:`놈팽이 연말 결산이었던 통영 여행, 쌍욕 라떼를 통해 타인이 우리를 바라보는, 메타인지를 키우기로 하는데. 모두가 즐겁게 웃어 넘겼지만 단 한명 조남진은 그러지 못했다. 실제로 그가 마음에 상처를 입고 정신과 치료를 동반하게 되었던 문제의 라떼 아트는?`, opts:["네 잘 들었습니다...","키만 컸었다면...","진지한데 재미도 없는 남진놈","발정 오지는 남진놈"], answer:2},
+      {q:`박예섬은 이선민과 연변에서 학창시절을 보냈다. 담배가 너무 싼 나머지 담배를 구매하면 3~4개비를 바로 버리고 라이터 넣는 공간을 만들었던 그 시절, 그 둘이 다녔던 학교의 이름은?`, opts:["朝鮮韩国国际学校","忠南中華国际学校","延边中国国际学校","延边韩国国际学校"], answer:3},
+      {q:`박신우에게는 세상에서 제일 귀여운 여동생 박지우가 있다. 도내 최상급 귀여움을 가진 여동생이 있지만 그는 주제도 모르고 폭언을 일삼았는데... 때는 과거, 김치볶음밥을 본인 것만 퍼온 박신우에게 박지우는 본인의 김치볶음밥도 챙겨줄 수 있는지 물었다. 이때 박신우가 대답으로 한 폭언은?`, opts:["니가 알아서 쳐먹어","뭐 이 씨발련아?","이기적으로 살지마","꺼져 기분 더러우니까"], answer:1},
+      {q:`다음은 박민호의 OO년, OO월 OO일, 오후 10:04 분에 카톡에 올린 장문의 카톡 내용의 전문이다. 빈칸에 들어갈 말을 올바르게 배열한 것은?`, opts:["서른 - 3.4 - 직장 - 미안하다","스물여덟 - 2.2 - 여자친구 - 나중에보자","스물여섯 - 2.7 - 자격증 – 다음에보자","스물다섯 - 4.0 - 머리카락 - 디스코드에서 보자"], answer:2},
+      {q:`박민호가 동기 여학우에게 추억팔이를 위해 14학번 동기 사진을 보냈다. 갤러리를 캡쳐하여 보냈는데, 그만 하단에 표시된 다른 사진들도 함께 캡쳐되어 전송되었다. 사진들 중 전 대통령을 패러디한 사진이 있어 논란이 되었는데... 그 대통령은 누구일까?`, opts:["박정희","전두환","김대중","노무현"], answer:1},
+      {q:`다음 중 제시하는 단어들과 가장 부합하는 사자 성어 조합을 고르시오. 단어 : 전동수, 플래쉬, 놀람, 허선범`, opts:["문무겸전 / 충절무쌍","군자보구 / 십년불만","위국헌신 / 군인본분","유유상종 / 물이불식"], answer:2},
+      {q:`제원영은 심리학과 새내기 배움터 당시 윤은식, 박민호, 전동수와 행사를 땡땡이 치고 당구를 쳤다. 이때 내기에서 진 윤은식이 양주를 구입하였으나 다 같이 마시자던 약속은 어디로 가고, 관우의 언월도, 여포의 방천화극과 같이 제원영의 OO는 오롯이 여성들에게만 활약하는 것이었다? 이때 OO은?`, opts:["예거","헤네시","잭다니엘","데킬라"], answer:0},
+      {q:`“맥주 좋아해?” 정해찬의 친아버지(확인이 필요하다)가 전동수, 이글에게 초밥을 사주시며 하신 말씀이다. 이 말도 명언으로 역사에 남았지만 기록에 의하면 당시 전동수의 복장은 예의를 잊어버린 짐승과 같았다고 전해진다. 이때 전동수가 착용하지 않았던 것은?`, opts:["헤드셋","코트","패딩조끼","팬티"], answer:2},
+      {q:`다음은 일련의 대화의 일부를 발췌한 내용이다.
+
+갑 : 혹시 남자 소개 받을래??
+을 : 소개 좋지~~ 시켜줘!!
+갑 : (사진)
+갑 : 나 진짜 친한 형 26세 장교 군필
+을 : (            )
+을 : ㅠㅠ 미안해 신경써줬는데 빨리나와 밥이나 먹게
+
+공란에 들어갈 말을 고르시오`, opts:["….ㅎㅎ 나 지금 누굴 만날 마음의 준비가 안된거 같아","….ㅋㅋ 장난하나 농담하는거지?","되게 괜찮으신 분 같은데 나 요즘 마음이 복잡해서 ㅠ","아.. 나 다른 썸타는 사람 생겨서 ㅠ"], answer:0},
+      {q:`최재혁은 독특한 의류 취향이 있다. 평소 로봇 팬티를 즐겨입는 것으로 유명한 그는 OOO이라고 쓰여있는 후드티를 특히 좋아했었다. 놈팽이 패션 경찰 전동수의 레이더에 포착된 그 옷은 결국 사형을 면치 못하였는데.. 이때 티셔츠에 쓰여 있던 OOO은?`, opts:["세븐 스타즈","슈퍼 파이브","롤링 크라우드","데몬 헌터스"], answer:1},
+    ];
+
+    const EVALS = [
+      {min:0,max:8,msg:"건실한 청년으로 놈팽이와 거리가 먼 것 같습니다", emoji:"🫧"},
+      {min:9,max:13,msg:"기초적인 놈팽이입니다", emoji:"🌱"},
+      {min:14,max:16,msg:"놈팽이에 대한 이해가 매우 높습니다!", emoji:"💎"},
+      {min:17,max:99,msg:"당신은 진정한 놈팽이입니다", emoji:"👑"},
+    ];
+
+    // ===== 상태 =====
+    let seed = new URLSearchParams(location.search).get('seed');
+    seed = seed ? Number(seed) : seedFromCrypto();
+    const total = RAW.length; // 17
+    let order = shuffle([...Array(total).keys()], seed);
+    let idx = 0; let correct = 0; let answers=[]; // {i, pick, ok}
+
+    const renderStart = () => {
+      const s = $('#screen'); s.innerHTML='';
+      const c = el('div','center');
+      c.append(el('div','emoji','✨'));
+      c.append(el('div',null,'놈팽이 퀴즈 – 모바일 에디션'));
+      const p = el('div','chips');
+      p.append(el('div','chip','문제 수: '+total));
+      p.append(el('div','chip','매 실행 랜덤 순서'));
+      p.append(el('div','chip','결과 공유 가능'));
+      c.append(p);
+      const b = el('button','btn next','시작하기');
+      b.onclick=()=>renderQ();
+      c.append(b);
+      const hint = el('div','tiny','⚠️ 퀴즈에는 친구 사이의 속어·은어·과격 표현이 포함될 수 있어요.');
+      c.append(hint);
+      s.append(c);
+    };
+
+    const renderQ = () => {
+      const s = $('#screen'); s.innerHTML='';
+      const qIndex = order[idx];
+      const data = RAW[qIndex];
+
+      // 상단 진행 표시
+      const prog = el('div','progress');
+      const left = el('div','pill'); left.innerHTML = `<span class=\"logo\">Q</span> ${idx+1} / ${total}`;
+      const right = el('div','pill'); right.textContent = `정답 ${correct}`;
+      const bar = el('div','bar'); const fill = el('i'); fill.style.width = (((idx)/total)*100).toFixed(1)+'%'; bar.append(fill);
+      const top = el('div'); top.append(prog,bar);
+
+      // 질문 카드
+      const box = el('div','qbox');
+      const qtext = el('div','qtext',(idx+1)+'. '+data.q);
+      box.append(qtext);
+
+      const opts = el('div','opts');
+      const keys = ['A','B','C','D'];
+      data.opts.forEach((t,i)=>{
+        const btn = el('button','opt');
+        btn.append(el('span','key',keys[i]));
+        const lab = el('span',null,t.replace('(정답)',''));
+        lab.style.color = 'var(--pinkText)';
+        btn.append(lab);
+        btn.onclick = ()=>{
+          // 잠금
+          [...opts.children].forEach(b=>b.disabled=true);
+          const ok = (i===data.answer);
+          if(ok){ btn.classList.add('correct'); correct++; }
+          else{ btn.classList.add('wrong'); opts.children[data.answer].classList.add('correct'); }
+          answers.push({q:qIndex, pick:i, ok});
+          // 하단 버튼
+          const footer = el('div','footer');
+          const next = el('button','btn next','다음');
+          next.onclick=()=>{ idx++; if(idx>=total) renderResult(); else renderQ(); };
+          const back = el('button','btn secondary','그만하기');
+          back.onclick=()=>renderResult();
+          footer.append(next,back);
+          s.append(footer);
+        };
+        opts.append(btn);
+      });
+
+      s.append(top,box,opts);
+    };
+
+    const renderResult = () => {
+      const s = $('#screen'); s.innerHTML='';
+      const c = el('div','center');
+      const score = correct;
+      const eva = EVALS.find(e=>score>=e.min && score<=e.max) || EVALS[EVALS.length-1];
+      c.append(el('div','emoji',eva.emoji));
+      c.append(el('div',null,`정답 ${score} / ${total}`));
+      const desc = el('div',null,eva.msg); c.append(desc);
+
+      const wrongs = answers.filter(a=>!a.ok);
+      if(wrongs.length){
+        const wrap = el('div'); wrap.style.width='100%'; wrap.style.textAlign='left';
+        wrap.append(el('div','hint','틀린 문제 확인하기'));
+        wrongs.slice(0,5).forEach((w,i)=>{
+          const d = RAW[w.q];
+          const li = el('div','tiny'); li.style.padding='6px 0';
+          li.innerHTML = `• ${d.q}<br><span style=\"opacity:.8\">정답: <b>${['A','B','C','D'][d.answer]}. ${d.opts[d.answer]}</b></span>`;
+          wrap.append(li);
+        });
+        if(wrongs.length>5){ wrap.append(el('div','tiny',`… 외 ${wrongs.length-5}문제`)); }
+        c.append(wrap);
+      }
+
+      const btns = el('div','share-wrap');
+      const replay = el('button','btn next','다시 도전');
+      replay.onclick = ()=>{ seed=seedFromCrypto(); order=shuffle([...Array(total).keys()],seed); idx=0; correct=0; answers=[]; history.replaceState(null,'',location.pathname+'?seed='+seed); renderQ(); };
+
+      const share = el('button','btn secondary','결과 공유');
+      share.onclick = async ()=>{
+        const url = (location.origin? (location.origin+location.pathname) : location.href.split('#')[0].split('?')[0]);
+        const plain = `놈팽이 퀴즈 결과: ${score}/${total} — ${eva.msg}
+나도 도전하기: ${url}`;
+        if(navigator.share){
+          try{ await navigator.share({title:'놈팽이 퀴즈', text:plain, url}); }catch(e){}
+        }else{
+          try{ await navigator.clipboard.writeText(plain); share.textContent='복사 완료!'; setTimeout(()=>share.textContent='결과 공유',1200);}catch(e){ alert(plain); }
+        }
+      };
+      btns.append(replay,share);
+      c.append(btns);
+
+      const guide = el('div','chips');
+      guide.append(el('div','chip','0~8: 건실한 청년'));
+      guide.append(el('div','chip','9~13: 기초 놈팽이'));
+      guide.append(el('div','chip','14~16: 이해 높음'));
+      guide.append(el('div','chip','17: 진정한 놈팽이'));
+      c.append(guide);
+
+      const tiny = el('div','tiny','공유 링크는 “도전 링크”를 보냅니다. 친구도 바로 플레이할 수 있어요!');
+      c.append(tiny);
+
+      s.append(c);
+    };
+
+    // 첫 화면 렌더
+    renderStart();
+  </script>
+</body>
+</html>
